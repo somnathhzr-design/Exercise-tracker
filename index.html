@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>Workout Tracker</title>
+  <!-- Browser tab icon: the Lucide "dumbbell" drawing, embedded so no extra file is needed -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z' /%3E %3Cpath d='m2.5 21.5 1.4-1.4' /%3E %3Cpath d='m20.1 3.9 1.4-1.4' /%3E %3Cpath d='M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z' /%3E %3Cpath d='m9.6 14.4 4.8-4.8' /%3E%3C/svg%3E">
+  <!-- Home Screen app settings (Phase 6) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Workouts">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="css/style.css?v=12">   <!-- bump ?v= when the stylesheet changes, so no browser keeps an old copy -->
+  <!-- Apply the saved Light/Dark choice before the page draws (see js/theme.js) -->
+  <script>try { var t = localStorage.getItem('workout-tracker:theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+  <p id="startup-status">Opening database…</p>
+
+  <!-- ===================== Tab: Today ===================== -->
+  <section id="tab-today" class="tab-panel" hidden>
+    <!-- Fixed top block: stays at the top while the exercise list scrolls (css .today-head) -->
+    <div id="today-head" class="today-head">
+    <div class="daynav">
+      <button type="button" id="day-prev" class="round-btn" aria-label="Previous day"></button>
+      <div class="mid">
+        <span id="day-label" class="d1">Today</span>
+        <button type="button" id="day-today" class="link-btn d1" hidden>Back to today</button>
+        <h1 id="today-title">Today</h1>
+      </div>
+      <button type="button" id="day-next" class="round-btn" aria-label="Next day"></button>
+    </div>
+
+    <!-- this week, under the date it belongs to: one dot per day showing how it went -->
+    <div id="week-strip" class="strip" aria-label="This week"></div>
+
+    <div id="day-card" class="day-card" hidden>
+      <span id="day-card-icon" class="big"></span>
+      <div class="day-card-body"><b id="day-card-title"></b><p id="day-card-text"></p></div>
+      <button type="button" id="mark-rest" hidden>Mark as rest</button>
+      <button type="button" id="swap-btn" class="swap-btn" hidden>Swap</button>
+    </div>
+
+    <div id="session-tabs" class="segmented session-tabs" hidden></div>
+
+    <div id="day-progress" hidden>
+      <div class="progress"><span id="progress-text"></span><span id="day-status-line"></span></div>
+      <div class="bar"><i id="progress-bar"></i></div>
+    </div>
+    </div><!-- /today-head -->
+
+    <ul id="ex-list" class="group ex-list" hidden></ul>
+    <p id="ex-table-empty" class="muted center" hidden>This session has no exercises yet. Add them in Sessions.</p>
+    <button type="button" id="ex-add" class="block soft add-extra" hidden>Add exercise for today</button>
+    <p id="today-msg" role="status"></p>
+
+    <!-- Popup: pick an extra exercise for this day only -->
+    <div id="xp-sheet" class="sheet-overlay" hidden>
+      <div class="sheet tall">
+        <div class="sheet-top"><button type="button" class="link-btn sheet-cancel">Cancel</button><b>Add exercise</b><span class="sheet-spacer"></span></div>
+        <p class="hint">For this day only. Your session stays as it is.</p>
+        <ul id="xp-list" class="group scroll-list"></ul>
+        <p id="xp-empty" class="muted center" hidden>Every exercise is already on this day. Create more in Sessions › Exercises.</p>
+      </div>
+    </div>
+
+    <!-- Popup: swap today's session(s) for today only -->
+    <div id="swap-sheet" class="sheet-overlay" hidden>
+      <div class="sheet tall">
+        <div class="sheet-top"><button type="button" class="link-btn sheet-cancel">Cancel</button><b>Swap for today</b><span class="sheet-spacer"></span></div>
+        <p id="swap-hint" class="hint"></p>
+        <ul id="swap-list" class="group scroll-list"></ul>
+        <p id="swap-msg" role="status"></p>
+        <button type="button" id="swap-save" class="primary block">Save</button>
+        <button type="button" id="swap-reset" class="link-btn block swap-reset" hidden>Reset to weekly plan</button>
+      </div>
+    </div>
+
+    <div id="log-wrap" hidden>
+      <h3 id="log-title">Log a workout</h3>
+      <ul id="log-list" class="group"></ul>
+      <p id="log-empty" class="muted" hidden>No sessions yet. Create one in Sessions.</p>
+    </div>
+    <div id="today-spacer" aria-hidden="true"></div>   <!-- room to scroll a tapped exercise to the top (today.js) -->
+  </section>
+
+  <!-- ===================== Tab: Progress ===================== -->
+  <!-- Read-only: every number is calculated from the logs when the tab opens (js/tabs/progress.js) -->
+  <section id="tab-progress" class="tab-panel" hidden>
+    <div class="page-top"><h1>Progress</h1></div>
+    <div class="sticky-tabs">   <!-- tab names stay fixed at the top -->
+      <div id="pg-seg" class="segmented">
+        <button type="button" data-view="consistency">Consistency</button>
+        <button type="button" data-view="strength">Strength</button>
+      </div>
+    </div>
+
+    <!-- Consistency: done ÷ planned, counted per day -->
+    <div id="pg-consistency">
+      <div class="tiles">
+        <div class="tile"><div class="k">This week</div><div class="v" id="pg-week-pct"></div><div class="s" id="pg-week-txt"></div></div>
+        <div class="tile"><div class="k">Last 4 weeks</div><div class="v" id="pg-4wk-pct"></div><div class="s" id="pg-4wk-txt"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><b>Weekly consistency</b><span>12 weeks</span></div>
+        <div class="readout" id="pg-wk-readout"></div>
+        <div id="pg-wk-chart"></div>
+        <div class="key"><span><i class="sq"></i>Done ÷ planned</span><span><i class="ring"></i>Extra workout</span></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><b>By weekday</b><span>last 12 weeks</span></div>
+        <ul class="wdlist" id="pg-wd"></ul>
+      </div>
+    </div>
+
+    <!-- Strength: one exercise at a time -->
+    <div id="pg-strength" hidden>
+      <p id="pg-str-empty" class="muted center" hidden>No sets logged yet. Your charts appear after your first workout.</p>
+      <div id="pg-str-body">
+        <ul class="group picker-row"><li class="row tap" id="pg-ex-row">
+          <span class="bubble" id="pg-ex-icon"></span>
+          <div class="grow"><div class="t" id="pg-ex-name"></div><div class="s" id="pg-ex-sub"></div></div>
+          <span class="chev" id="pg-ex-chev"></span>
+        </li></ul>
+        <div id="pg-range" class="segmented">
+          <button type="button" data-range="4w">4 wk</button>
+          <button type="button" data-range="12w">12 wk</button>
+          <button type="button" data-range="all">All</button>
+        </div>
+        <div id="pg-recs" class="recs"></div>
+        <p id="pg-range-empty" class="muted center" hidden>Not done in this period. Try "All".</p>
+        <div class="card" id="pg-str-card">
+          <div class="card-head"><b id="pg-str-title">Strength</b><span id="pg-str-unit"></span></div>
+          <div class="readout" id="pg-str-readout"></div>
+          <div id="pg-str-chart"></div>
+          <div class="key"><span><i></i><span id="pg-key-top">Top weight</span></span><span id="pg-key-e1rm"><i class="dash"></i>e1RM</span><span><i class="rec"></i>Record</span></div>
+          <p class="rule-note" id="pg-rule"></p>
+        </div>
+        <div class="card" id="pg-bar-card">
+          <div class="card-head"><b id="pg-bar-title">Volume</b><span id="pg-bar-unit"></span></div>
+          <div class="readout" id="pg-bar-readout"></div>
+          <div id="pg-bar-chart"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Popup: choose the exercise -->
+    <div id="pg-ex-sheet" class="sheet-overlay" hidden>
+      <div class="sheet tall">
+        <div class="sheet-top"><button type="button" class="link-btn sheet-cancel">Cancel</button><b>Exercise</b><span class="sheet-spacer"></span></div>
+        <ul id="pg-ex-list" class="group scroll-list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Tab: Sessions ===================== -->
+  <section id="tab-sessions" class="tab-panel" hidden>
+    <!-- Views 1 and 3 share this header -->
+    <div id="sessions-head">
+      <div class="page-top">
+        <h1 id="sessions-title">Sessions</h1>
+        <button type="button" id="sessions-new" class="link-btn add-link">+ New</button>
+      </div>
+      <div class="sticky-tabs">   <!-- tab names stay fixed at the top -->
+        <div class="segmented" role="tablist">
+          <button type="button" id="seg-sessions" class="active">Sessions</button>
+          <button type="button" id="seg-library">Exercises</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- View 1: list of sessions -->
+    <div id="sessions-view">
+      <p id="sessions-msg" role="status"></p>
+      <ul id="session-list" class="group"></ul>
+      <p id="session-empty" class="muted center" hidden>No sessions yet. Tap "+ New" to create one.</p>
+      <details id="archived-sessions" class="archived" hidden>
+        <summary>Archived (<span class="count"></span>)</summary>
+        <ul class="group"></ul>
+      </details>
+    </div>
+
+    <!-- View 2: one session's details -->
+    <div id="session-editor" hidden>
+      <button type="button" id="se-back" class="link-btn back-link">&lsaquo; Sessions</button>
+      <div class="namefield">
+        <button type="button" id="se-icon" class="icon-tile" aria-label="Change icon"></button>
+        <input id="se-name" type="text" maxlength="60" aria-label="Session name">
+      </div>
+      <p id="se-archived-note" class="banner" hidden>This session is archived. Restore it from the Archived list to plan it again.</p>
+
+      <div class="section-head"><h3>Exercises</h3><button type="button" id="se-add" class="link-btn add-link">+ Add</button></div>
+      <ul id="se-items" class="group se-items"></ul>
+      <p id="se-empty" class="muted center" hidden>No exercises yet. Tap "+ Add".</p>
+      <p id="se-hint" class="hint">Drag ⋮⋮ to reorder. Tap an exercise to set a duration or remove it.</p>
+
+      <p id="se-msg" role="status"></p>
+      <button type="button" id="se-save" class="primary block" disabled>Save session</button>
+      <button type="button" id="se-discard" class="block soft" hidden>Discard changes</button>
+      <button type="button" id="se-archive" class="danger block soft">Archive session</button>
+    </div>
+
+    <!-- View 3: exercise library -->
+    <div id="library-view" hidden>
+      <p id="ex-msg" role="status"></p>
+      <ul id="lib-list" class="group"></ul>
+      <p id="ex-empty" class="muted center" hidden>No exercises yet. Tap "+ New" to create one.</p>
+      <details id="archived-exercises" class="archived" hidden>
+        <summary>Archived (<span class="count"></span>)</summary>
+        <ul class="group"></ul>
+      </details>
+    </div>
+
+    <!-- Popup: new session -->
+    <div id="ns-sheet" class="sheet-overlay" hidden>
+      <form id="new-session-form" class="sheet" novalidate>
+        <div class="sheet-top"><button type="button" class="link-btn sheet-cancel">Cancel</button><b>New session</b><span class="sheet-spacer"></span></div>
+        <div class="namefield">
+          <button type="button" id="new-session-icon" class="icon-tile" aria-label="Choose icon"></button>
+          <input id="new-session-name" type="text" placeholder="Name, e.g. Push" maxlength="60" aria-label="Session name">
+        </div>
+        <p id="ns-msg" role="status"></p>
+        <button type="submit" class="primary block">Create</button>
+      </form>
+    </div>
+
+    <!-- Popup: new or edit exercise (library, or "new exercise" from the session editor) -->
+    <div id="ex-sheet" class="sheet-overlay" hidden>
+      <form id="ex-form" class="sheet" novalidate>
+        <div class="sheet-top"><button type="button" class="link-btn sheet-cancel">Cancel</button><b id="ex-mode">New exercise</b><span class="sheet-spacer"></span></div>
+        <div class="namefield">
+          <button type="button" id="ex-icon" class="icon-tile" aria-label="Choose icon"></button>
+          <input id="ex-name" type="text" placeholder="Name, e.g. Squat" maxlength="60" aria-label="Exercise name">
+        </div>
+        <div class="segmented load-types" id="ex-type" role="radiogroup" aria-label="Measured by">
+          <button type="button" data-type="weight" class="active">Weight</button>
+          <button type="button" data-type="difficulty">Level</button>
+          <button type="button" data-type="distance">Distance</button>
+        </div>
+        <p id="ex-locked" class="hint" hidden>Locked, because this exercise already has logged sets.</p>
+        <p id="ex-sheet-msg" role="status"></p>
+        <div class="sheet-actions">
+          <button type="button" id="ex-archive" class="danger" hidden>Archive</button>
+          <button type="submit" id="ex-submit" class="primary">Create</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Popup: pick an exercise to add to the session -->
+    <div id="pick-sheet" class="sheet-overlay" hidden>
+      <div class="sheet tall">
+        <div class="sheet-top"><button type="button" class="link-btn sheet-cancel">Cancel</button><b>Add exercise</b><span class="sheet-spacer"></span></div>
+        <ul id="pick-list" class="group scroll-list"></ul>
+        <button type="button" id="pick-new" class="block soft">+ New exercise</button>
+      </div>
+    </div>
+
+    <!-- Popup: one exercise inside the session (duration, remove) -->
+    <div id="item-sheet" class="sheet-overlay" hidden>
+      <form id="item-form" class="sheet" novalidate>
+        <div class="sheet-top"><button type="button" class="link-btn sheet-cancel">Cancel</button><b id="item-title"></b><span class="sheet-spacer"></span></div>
+        <div class="group">
+          <label class="field"><span>Planned duration</span><input id="item-dur" type="text" placeholder="m:ss, optional"></label>
+        </div>
+        <p id="item-msg" role="status"></p>
+        <div class="sheet-actions">
+          <button type="button" id="item-remove" class="danger">Remove</button>
+          <button type="submit" class="primary">Done</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===================== Tab: User ===================== -->
+  <section id="tab-user" class="tab-panel" hidden>
+    <div class="page-top">
+      <h1>User</h1>
+      <button type="button" id="theme-btn" class="icon-btn theme-btn"></button>
+      <div class="segmented units-switch" role="radiogroup" aria-label="Units">
+        <button type="button" id="units-metric" role="radio">kg</button>
+        <button type="button" id="units-imperial" role="radio">lb</button>
+      </div>
+    </div>
+    <div class="sticky-tabs">   <!-- tab names stay fixed at the top -->
+      <div class="segmented" role="tablist">
+        <button type="button" id="user-seg-me" class="active">Me</button>
+        <button type="button" id="user-seg-week">Week plan</button>
+        <button type="button" id="user-seg-off">Days off</button>
+      </div>
+    </div>
+
+    <!-- View 1: profile and today's body metrics in one list, then history -->
+    <div id="user-me">
+      <div class="who">
+        <div id="me-avatar" class="avatar"></div>
+        <div>
+          <div id="me-name" class="who-name"></div>
+          <div id="me-facts" class="who-facts"></div>
+        </div>
+      </div>
+
+      <form id="me-form" novalidate>
+        <div class="group">
+          <label class="field"><span>Name</span><input id="p-name" type="text" autocomplete="name" placeholder="Your name"></label>
+          <label class="field"><span>Birth year</span><input id="p-birth-year" type="text" inputmode="numeric" maxlength="4" placeholder="e.g. 1985"></label>
+          <div class="field" id="height-metric">
+            <label for="p-height-cm">Height</label>
+            <input id="p-height-cm" type="text" inputmode="decimal" placeholder="0"><span class="unit">cm</span>
+          </div>
+          <div class="field" id="height-imperial">
+            <label for="p-height-ft">Height</label>
+            <input id="p-height-ft" class="short" type="text" inputmode="numeric" placeholder="0" aria-label="Height, feet"><span class="unit">ft</span>
+            <input id="p-height-in" class="short" type="text" inputmode="decimal" placeholder="0" aria-label="Height, inches"><span class="unit">in</span>
+          </div>
+          <label class="field"><span>Weight</span><input id="bm-weight" type="text" inputmode="decimal" placeholder="–"><span id="bm-weight-unit" class="unit">kg</span></label>
+          <label class="field"><span>Body fat</span><input id="bm-fat" type="text" inputmode="decimal" placeholder="–"><span class="unit">%</span></label>
+          <label class="field"><span>Muscle</span><input id="bm-muscle" type="text" inputmode="decimal" placeholder="–"><span class="unit">%</span></label>
+          <label class="field"><span>Notes</span><input id="p-description" type="text" placeholder="Optional"></label>
+        </div>
+        <button type="submit" class="primary block">Save</button>
+        <p id="me-msg" role="status"></p>
+        <p id="me-hint" class="hint"></p>
+      </form>
+
+      <div id="bm-history" hidden>
+        <h3>Recent entries</h3>
+        <ul id="bm-recent" class="group history"></ul>
+      </div>
+    </div>
+
+    <!-- Popup for editing one body-metrics entry -->
+    <div id="bm-sheet" class="sheet-overlay" hidden>
+      <form id="bm-sheet-form" class="sheet" novalidate>
+        <div class="sheet-top">
+          <button type="button" id="bm-sheet-cancel" class="link-btn">Cancel</button>
+          <b id="bm-sheet-title"></b>
+          <span class="sheet-spacer"></span>
+        </div>
+        <div class="group">
+          <label class="field"><span>Date</span><input id="bm-date" type="date"></label>
+          <label class="field"><span>Weight</span><input id="bm-e-weight" type="text" inputmode="decimal" placeholder="–"><span id="bm-e-weight-unit" class="unit">kg</span></label>
+          <label class="field"><span>Body fat</span><input id="bm-e-fat" type="text" inputmode="decimal" placeholder="–"><span class="unit">%</span></label>
+          <label class="field"><span>Muscle</span><input id="bm-e-muscle" type="text" inputmode="decimal" placeholder="–"><span class="unit">%</span></label>
+        </div>
+        <p id="bm-sheet-msg" role="status"></p>
+        <div class="sheet-actions">
+          <button type="button" id="bm-delete" class="danger">Delete</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- View 2: the repeating weekly plan -->
+    <div id="user-week" hidden>
+      <p class="hint left">Repeats every week. A day with no sessions is a rest day.</p>
+      <p id="wp-no-sessions" class="banner" hidden>No sessions exist yet. Create them in the Sessions tab.</p>
+      <ul id="wp-days" class="group plan"></ul>
+      <div id="wp-bar" class="savebar" hidden>
+        <span class="unsaved">Unsaved changes</span>
+        <button id="wp-discard" type="button" class="soft">Discard</button>
+        <button id="wp-save" type="button" class="primary">Save</button>
+      </div>
+      <p id="wp-msg" role="status"></p>
+    </div>
+
+    <!-- Popup: add a session to one weekday -->
+    <div id="wp-sheet" class="sheet-overlay" hidden>
+      <div class="sheet">
+        <div class="sheet-top"><button type="button" id="wp-sheet-cancel" class="link-btn">Cancel</button><b id="wp-sheet-title"></b><span class="sheet-spacer"></span></div>
+        <ul id="wp-pick" class="group scroll-list"></ul>
+        <p id="wp-pick-empty" class="muted center" hidden>Every session is already on this day.</p>
+      </div>
+    </div>
+
+    <!-- View 3: vacations and rest days on a month calendar -->
+    <div id="user-off" hidden>
+      <div class="cal">
+        <div class="calhead">
+          <button type="button" id="cal-prev" class="round-btn flat" aria-label="Previous month"></button>
+          <b id="cal-title"></b>
+          <button type="button" id="cal-next" class="round-btn flat" aria-label="Next month"></button>
+        </div>
+        <div class="wds" id="cal-wds"></div>
+        <div class="grid" id="cal-grid"></div>
+      </div>
+      <p class="hint">Touch a day and drag to the last day, or tap the first day, then the last.</p>
+      <p id="off-msg" role="status"></p>
+      <h3 id="off-month-title">This month</h3>
+      <ul id="off-list" class="group"></ul>
+      <p id="off-empty" class="muted" hidden>No vacations or rest days this month.</p>
+      <div class="legend"><span><i class="dot vac"></i>Vacation</span><span><i class="dot restday"></i>Rest day</span><span><i class="dot missed"></i>Missed</span></div>
+    </div>
+
+    <!-- Popup: new or edit a vacation or rest -->
+    <div id="off-sheet" class="sheet-overlay" hidden>
+      <form id="off-form" class="sheet" novalidate>
+        <div class="sheet-top"><button type="button" id="off-cancel" class="link-btn">Cancel</button><b id="off-title"></b><span class="sheet-spacer"></span></div>
+        <div class="segmented" id="off-kind" role="radiogroup" aria-label="Kind">
+          <button type="button" data-kind="vacation" class="active">Vacation</button>
+          <button type="button" data-kind="rest">Rest</button>
+        </div>
+        <div class="group">
+          <label class="field"><span>From</span><input id="off-start" type="date"></label>
+          <label class="field" id="off-end-row"><span>To</span><input id="off-end" type="date"></label>
+          <label class="field"><span>Note</span><input id="off-note" type="text" placeholder="Optional"></label>
+        </div>
+        <p id="off-sheet-msg" role="status"></p>
+        <div class="sheet-actions">
+          <button type="button" id="off-delete" class="danger" hidden>Delete</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===================== Tab: Backup ===================== -->
+  <section id="tab-backup" class="tab-panel" hidden>
+    <div class="page-top"><h1>Backup</h1></div>
+    <div id="backup-status" class="status-card">
+      <span id="backup-status-icon" class="bubble"></span>
+      <div><b id="backup-status-title"></b><span id="backup-status-text"></span></div>
+    </div>
+    <button id="export-btn" type="button" class="primary block icon-text"></button>
+    <button id="import-btn" type="button" class="block soft icon-text"></button>
+    <button id="undo-btn" type="button" class="block soft" hidden>Undo last import</button>
+    <!-- hidden file picker, opened by the Import button -->
+    <input id="import-file" type="file" accept=".sqlite,.db,application/x-sqlite3,application/octet-stream" hidden>
+    <p id="message" role="status"></p>
+
+    <h3>Your data</h3>
+    <ul id="summary-list" class="group kv"></ul>
+    <p class="hint left">Your data lives only on this phone. Import replaces everything, and can be undone once.</p>
+    <p id="app-version" class="hint"></p>
+  </section>
+
+  <!-- Shown when a newer version has been published (see js/update-check.js) -->
+  <div id="update-bar" class="update-bar" role="status" hidden>
+    <span>A new version is ready.</span>
+    <button type="button" id="update-reload">Reload</button>
+  </div>
+
+  <!-- ===================== Bottom tab bar ===================== -->
+  <nav class="tab-bar">
+    <button type="button" data-tab="today"><svg class="icon"><use href="vendor/lucide/sprite.svg#sun"></use></svg>Today</button>
+    <button type="button" data-tab="progress"><svg class="icon"><use href="vendor/lucide/sprite.svg#chart-line"></use></svg>Progress</button>
+    <button type="button" data-tab="sessions"><svg class="icon"><use href="vendor/lucide/sprite.svg#list-checks"></use></svg>Sessions</button>
+    <button type="button" data-tab="user"><svg class="icon"><use href="vendor/lucide/sprite.svg#user"></use></svg>User</button>
+    <button type="button" data-tab="backup"><svg class="icon"><use href="vendor/lucide/sprite.svg#database-backup"></use></svg>Backup</button>
+  </nav>
+
+  <!-- sql.js loader: defines initSqlJs(), which starts the SQLite engine -->
+  <script src="vendor/sql.js/sql-wasm.js"></script>
+  <!-- Main program -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

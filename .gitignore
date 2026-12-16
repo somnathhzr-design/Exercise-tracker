@@ -1,0 +1,9 @@
+# Files Git should not track (Windows/Mac system clutter and editor settings)
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+node_modules/
+
+# Project brief: stays on this PC, not on GitHub
+CLAUDE.md
